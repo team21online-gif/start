@@ -1,0 +1,78 @@
+<!doctype html>
+const tr=document.createElement('tr');
+tr.innerHTML=`<td>${escapeHtml(c.title)}</td><td>${(c.lessons||[]).length} lessons</td><td><button data-id="${c.id}" class="btn-view-lessons">View</button></td>`;
+tb.appendChild(tr);
+});
+tb.querySelectorAll('.btn-view-lessons').forEach(b=>b.addEventListener('click', ()=>openLessons(b.dataset.id)));
+
+
+// submissions area course select
+fillSelect('sub-course', my.map(c=>({v:c.id,t:c.title})), 'Select course');
+// list submissions
+const ts = el('tbl-submissions').querySelector('tbody'); ts.innerHTML='';
+db.submissions.filter(s=>s.studentId===currentUser.id).forEach(s=>{
+const c = db.courses.find(x=>x.id===s.courseId);
+const tr=document.createElement('tr');
+tr.innerHTML=`<td>${escapeHtml(c?c.title:'-')}</td><td>${escapeHtml(s.title)}</td><td>${new Date(s.date).toLocaleString()}</td><td>${escapeHtml(s.status||'submitted')}</td>`;
+ts.appendChild(tr);
+});
+}
+
+
+function openLessons(courseId){
+const db = loadDB(); const c = db.courses.find(x=>String(x.id)===String(courseId));
+if(!c) return; el('student-lessons-area').classList.remove('hidden'); el('lessons-course-title').textContent = `Lessons — ${c.title}`;
+const list = el('lessons-list'); list.innerHTML='';
+(c.lessons||[]).forEach((ls,idx)=>{
+const d=document.createElement('div'); d.className='card'; d.style.marginTop='8px'; d.innerHTML = `<strong>${escapeHtml(ls.title)}</strong><p class="muted small">${escapeHtml(ls.content)}</p>`;
+list.appendChild(d);
+});
+// add lesson button allowed for mentors of that course or admin
+el('btn-add-lesson').onclick = ()=>{
+const title = el('lesson-title').value.trim(); const content = el('lesson-content').value.trim();
+if(!title||!content){ alert('title and content required'); return; }
+const db = loadDB(); const course = db.courses.find(x=>String(x.id)===String(courseId));
+course.lessons = course.lessons || []; course.lessons.push({title,content,by:currentUser.username||currentUser.id,date:new Date().toISOString()});
+saveDB(db);
+el('lesson-title').value=''; el('lesson-content').value=''; openLessons(courseId);
+};
+}
+
+
+el('btn-submit-work').addEventListener('click', ()=>{
+const courseId = Number(el('sub-course').value); const title = el('sub-title').value.trim(); const content = el('sub-content').value.trim();
+if(!courseId || !title || !content){ alert('complete all fields'); return; }
+const db = loadDB(); db.submissions.push({id:Date.now(), courseId, studentId:currentUser.id, title, content, date:new Date().toISOString(), status:'submitted'});
+saveDB(db); el('sub-title').value=''; el('sub-content').value=''; renderStudent(); alert('Submitted.');
+});
+
+
+// utilities
+function escapeHtml(s){ if(!s && s!==0) return ''; return String(s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function fillSelect(id, items, placeholder){ const sel = el(id); sel.innerHTML=''; if(placeholder) sel.appendChild(new Option(placeholder,'')); items.forEach(it=>sel.appendChild(new Option(it.t,it.v))); }
+
+
+// create some demo data if nothing else
+(function seedDemo(){
+const db = loadDB();
+if(db.users.length===1 && db.courses.length===0){
+db.users.push({id:2,username:'mentor1',password:'password',role:'mentor',name:'Mentor One',email:'m1@team21'});
+db.users.push({id:3,username:'student1',password:'password',role:'student',name:'Student One',email:'s1@team21'});
+db.nextUserId = 4;
+db.courses.push({id:1,title:'Servant Leadership',desc:'Foundations',mentorId:2,studentIds:[3],lessons:[{title:'Intro',content:'Welcome to the course.'}]});
+db.nextCourseId=2;
+saveDB(db);
+}
+})();
+
+
+// show about on first load if desired
+
+
+// initial small helper to populate selects for auth->none
+document.addEventListener('DOMContentLoaded', ()=>{
+// nothing
+});
+</script>
+</body>
+</html>
